@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>A5 – Self-assessment Traffic Light</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      background: radial-gradient(circle at top, #f0f7ff 0%, #e0ecff 40%, #cfd9ff 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      min-height: 100vh;
+      padding: 16px;
+      color: #1f2933;
+    }
+
+    .container {
+      width: 100%;
+      max-width: 900px;
+      background: rgba(255, 255, 255, 0.9);
+      border-radius: 20px;
+      box-shadow: 0 16px 40px rgba(15, 23, 42, 0.15);
+      padding: 18px 18px 24px;
+      backdrop-filter: blur(8px);
+    }
+
+    h1 {
+      font-size: 1.6rem;
+      text-align: center;
+      margin-bottom: 6px;
+      color: #111827;
+    }
+
+    h2 {
+      font-size: 0.95rem;
+      text-align: center;
+      color: #4b5563;
+      margin-bottom: 10px;
+    }
+
+    .instructions {
+      font-size: 0.9rem;
+      line-height: 1.5;
+      margin-bottom: 10px;
+      text-align: center;
+      color: #374151;
+    }
+
+    .instructions b {
+      color: #111827;
+    }
+
+    .canvas-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+    }
+
+    canvas {
+      border-radius: 18px;
+      background: linear-gradient(135deg, #f9fafb 0%, #eef2ff 60%, #e0f2fe 100%);
+      box-shadow: inset 0 0 0 1px rgba(148, 163, 184, 0.4);
+      max-width: 100%;
+      height: auto;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    button {
+      border: none;
+      border-radius: 999px;
+      padding: 8px 16px;
+      font-size: 0.85rem;
+      cursor: pointer;
+      background: #2563eb;
+      color: white;
+      box-shadow: 0 8px 18px rgba(37, 99, 235, 0.35);
+      transition: transform 0.08s ease, box-shadow 0.08s ease, background 0.15s ease;
+    }
+
+    button:active {
+      transform: translateY(1px);
+      box-shadow: 0 4px 9px rgba(37, 99, 235, 0.3);
+    }
+
+    button.secondary {
+      background: #6b7280;
+      box-shadow: 0 8px 18px rgba(55, 65, 81, 0.35);
+    }
+
+    button.secondary:active {
+      box-shadow: 0 4px 9px rgba(55, 65, 81, 0.3);
+    }
+
+    .summary {
+      margin-top: 10px;
+      font-size: 0.85rem;
+      text-align: center;
+      color: #374151;
+    }
+
+    .summary b {
+      color: #111827;
+    }
+
+    @media (max-width: 600px) {
+      h1 {
+        font-size: 1.35rem;
+      }
+      h2 {
+        font-size: 0.9rem;
+      }
+      .instructions {
+        font-size: 0.85rem;
+      }
+      button {
+        font-size: 0.8rem;
+        padding: 7px 14px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>A5 – Self-assessment Traffic Light</h1>
+    <h2>How am I doing in my Daily Routine unit?</h2>
+
+    <p class="instructions">
+      <b>Instrucciones:</b> lee la frase en inglés y toca el color que mejor te represente:
+      <b>Rojo</b> (todavía no), <b>Amarillo</b> (con ayuda), <b>Verde</b> (yo solo).
+      Usa las flechas <b>Previous / Next</b> para cambiar de frase.
+    </p>
+
+    <div class="canvas-wrapper">
+      <canvas id="trafficCanvas" width="820" height="360"></canvas>
+
+      <div class="controls">
+        <button id="prevBtn" class="secondary">◀ Previous</button>
+        <button id="nextBtn">Next ▶</button>
+        <button id="resetBtn" class="secondary">Reset</button>
+      </div>
+
+      <div class="summary" id="summaryText">
+        Phrase <b>1</b> of <b>4</b> • Completed: <b>0</b> / 4
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---------------------------
+    // CONFIGURACIÓN DE FRASES
+    // ---------------------------
+    // Puedes cambiar/añadir frases aquí
+    const phrases = [
+      "I can say 5 daily routine verbs in English.",
+      "I can write 4 simple sentences about my daily routine.",
+      "I can understand a short video about daily routines.",
+      "I can ask and answer simple questions about daily routine."
+    ];
+
+    // Niveles: 0 = sin respuesta, 1 = rojo, 2 = amarillo, 3 = verde
+    const responses = new Array(phrases.length).fill(0);
+
+    // Estado actual
+    let currentIndex = 0;
+
+    // ---------------------------
+    // CONFIGURACIÓN DEL CANVAS
+    // ---------------------------
+    const canvas = document.getElementById("trafficCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // Dimensiones base
+    const W = canvas.width;
+    const H = canvas.height;
+
+    // Posiciones de los elementos
+    const margin = 24;
+    const boxWidth = 210;
+    const boxHeight = 260;
+
+    // Posición del semáforo
+    const trafficX = margin + boxWidth / 2;
+    const trafficY = margin + boxHeight / 2 + 10;
+
+    // Radio de los círculos
+    const lightRadius = 40;
+    const lightSpacing = 15;
+
+    // Coordenadas de cada luz
+    const redCenter = { x: trafficX, y: trafficY - (lightRadius * 1.8 + lightSpacing) };
+    const yellowCenter = { x: trafficX, y: trafficY };
+    const greenCenter = { x: trafficX, y: trafficY + (lightRadius * 1.8 + lightSpacing) };
+
+    // Área de la tarjeta de frase
+    const cardX = margin + boxWidth + 40;
+    const cardY = margin;
+    const cardWidth = W - cardX - margin;
+    const cardHeight = boxHeight;
+
+    // Leyenda
+    const legendY = cardY + cardHeight + 20;
+
+    // ---------------------------
+    // DIBUJAR INTERFAZ
+    // ---------------------------
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+
+      // Fondo suave
+      const bgGradient = ctx.createLinearGradient(0, 0, W, H);
+      bgGradient.addColorStop(0, "#f9fafb");
+      bgGradient.addColorStop(0.4, "#e5edff");
+      bgGradient.addColorStop(1, "#e0f2fe");
+      ctx.fillStyle = bgGradient;
+      ctx.fillRect(0, 0, W, H);
+
+      drawTrafficBox();
+      drawLights();
+      drawPhraseCard();
+      drawLegend();
+    }
+
+    function drawTrafficBox() {
+      // Caja del semáforo
+      ctx.save();
+      ctx.translate(trafficX, trafficY);
+      ctx.shadowColor = "rgba(15,23,42,0.4)";
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 6;
+      const boxGrad = ctx.createLinearGradient(-boxWidth/2, -boxHeight/2, boxWidth/2, boxHeight/2);
+      boxGrad.addColorStop(0, "#111827");
+      boxGrad.addColorStop(1, "#1f2937");
+      ctx.fillStyle = boxGrad;
+      roundRect(ctx, -boxWidth/2, -boxHeight/2, boxWidth, boxHeight, 24);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    function drawLights() {
+      const level = responses[currentIndex];
+
+      drawLight(redCenter.x, redCenter.y, lightRadius, "red", level === 1);
+      drawLight(yellowCenter.x, yellowCenter.y, lightRadius, "#facc15", level === 2);
+      drawLight(greenCenter.x, greenCenter.y, lightRadius, "#22c55e", level === 3);
+    }
+
+    function drawLight(x, y, r, color, isActive) {
+      ctx.save();
+      ctx.beginPath();
+
+      // Resplandor si está activo
+      if (isActive) {
+        ctx.shadowColor = color;
+        ctx.shadowBlur = 18;
+      } else {
+        ctx.shadowBlur = 0;
+      }
+
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      const grad = ctx.createRadialGradient(x - r/3, y - r/3, r/4, x, y, r);
+      if (color === "red") {
+        grad.addColorStop(0, "#fecaca");
+        grad.addColorStop(1, "#b91c1c");
+      } else if (color === "#facc15") {
+        grad.addColorStop(0, "#fef9c3");
+        grad.addColorStop(1, "#b45309");
+      } else {
+        grad.addColorStop(0, "#bbf7d0");
+        grad.addColorStop(1, "#15803d");
+      }
+
+      // Si no está activo, se ve más apagado
+      ctx.globalAlpha = isActive ? 1 : 0.35;
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      // Borde
+      ctx.globalAlpha = 1;
+      ctx.lineWidth = isActive ? 4 : 2;
+      ctx.strokeStyle = isActive ? "rgba(255,255,255,0.95)" : "rgba(15,23,42,0.65)";
+      ctx.stroke();
+
+      ctx.restore();
+    }
+
+    function drawPhraseCard() {
+      // Tarjeta de la frase
+      ctx.save();
+      ctx.shadowColor = "rgba(15,23,42,0.2)";
+      ctx.shadowBlur = 12;
+      ctx.shadowOffsetY = 6;
+
+      const cardGrad = ctx.createLinearGradient(cardX, cardY, cardX + cardWidth, cardY + cardHeight);
+      cardGrad.addColorStop(0, "rgba(255,255,255,0.98)");
+      cardGrad.addColorStop(1, "rgba(239,246,255,0.98)");
+
+      ctx.fillStyle = cardGrad;
+      roundRect(ctx, cardX, cardY, cardWidth, cardHeight, 24);
+      ctx.fill();
+      ctx.restore();
+
+      // Encabezado de la tarjeta
+      ctx.save();
+      ctx.fillStyle = "#1f2933";
+      ctx.font = "bold 18px system-ui";
+      ctx.textAlign = "left";
+      ctx.fillText("Self-assessment phrase", cardX + 20, cardY + 30);
+
+      ctx.fillStyle = "#6b7280";
+      ctx.font = "12px system-ui";
+      ctx.fillText(
+        `Phrase ${currentIndex + 1} of ${phrases.length}`,
+        cardX + 20,
+        cardY + 50
+      );
+
+      // Frase en inglés (con salto de línea automático)
+      ctx.fillStyle = "#111827";
+      ctx.font = "16px system-ui";
+
+      const text = phrases[currentIndex];
+      const maxWidth = cardWidth - 40;
+      const lineHeight = 24;
+      const startY = cardY + 85;
+      drawWrappedText(ctx, text, cardX + 20, startY, maxWidth, lineHeight);
+
+      // Nota en español
+      ctx.fillStyle = "#4b5563";
+      ctx.font = "12px system-ui";
+      const note =
+        "Elige el color que mejor represente cómo te sientes con esta frase.";
+      drawWrappedText(ctx, note, cardX + 20, cardY + cardHeight - 60, maxWidth, 18);
+
+      ctx.restore();
+    }
+
+    function drawLegend() {
+      ctx.save();
+      ctx.font = "14px system-ui";
+      ctx.textAlign = "left";
+
+      const baseX = margin;
+      let y = legendY;
+
+      ctx.fillStyle = "#111827";
+      ctx.fillText("Legend / Leyenda:", baseX, y);
+      y += 22;
+
+      // Rojo
+      drawLegendItem(baseX, y, "Red = I can't do it yet (Todavía no)");
+      y += 24;
+
+      // Amarillo
+      drawLegendItem(baseX + 270, y - 24, "Yellow = I need help (Con ayuda)");
+      // Verde
+      drawLegendItem(baseX + 540, y - 24, "Green = I can do it alone (Yo solo/a)");
+
+      ctx.restore();
+    }
+
+    function drawLegendItem(x, y, text) {
+      ctx.save();
+      // Color según el texto
+      let color = "red";
+      if (text.startsWith("Yellow")) color = "#facc15";
+      if (text.startsWith("Green")) color = "#22c55e";
+
+      ctx.beginPath();
+      ctx.arc(x, y - 5, 8, 0, Math.PI * 2);
+      ctx.fillStyle = color;
+      ctx.fill();
+
+      ctx.fillStyle = "#374151";
+      ctx.font = "13px system-ui";
+      ctx.textAlign = "left";
+      ctx.fillText(text, x + 18, y);
+      ctx.restore();
+    }
+
+    // ---------------------------
+    // UTILIDADES DE DIBUJO
+    // ---------------------------
+
+    function roundRect(ctx, x, y, w, h, r) {
+      const radius = typeof r === "number" ? { tl: r, tr: r, br: r, bl: r } : r;
+      ctx.beginPath();
+      ctx.moveTo(x + radius.tl, y);
+      ctx.lineTo(x + w - radius.tr, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + radius.tr);
+      ctx.lineTo(x + w, y + h - radius.br);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - radius.br, y + h);
+      ctx.lineTo(x + radius.bl, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - radius.bl);
+      ctx.lineTo(x, y + radius.tl);
+      ctx.quadraticCurveTo(x, y, x + radius.tl, y);
+      ctx.closePath();
+    }
+
+    function drawWrappedText(ctx, text, x, y, maxWidth, lineHeight) {
+      const words = text.split(" ");
+      let line = "";
+      for (let n = 0; n < words.length; n++) {
+        const testLine = line + words[n] + " ";
+        const metrics = ctx.measureText(testLine);
+        const testWidth = metrics.width;
+        if (testWidth > maxWidth && n > 0) {
+          ctx.fillText(line, x, y);
+          line = words[n] + " ";
+          y += lineHeight;
+        } else {
+          line = testLine;
+        }
+      }
+      ctx.fillText(line, x, y);
+    }
+
+    // ---------------------------
+    // INTERACCIÓN: CLIC EN LUCES
+    // ---------------------------
+
+    canvas.addEventListener("click", function (e) {
+      const rect = canvas.getBoundingClientRect();
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+
+      const mouseX = (e.clientX - rect.left) * scaleX;
+      const mouseY = (e.clientY - rect.top) * scaleY;
+
+      const distanceRed = distance(mouseX, mouseY, redCenter.x, redCenter.y);
+      const distanceYellow = distance(mouseX, mouseY, yellowCenter.x, yellowCenter.y);
+      const distanceGreen = distance(mouseX, mouseY, greenCenter.x, greenCenter.y);
+
+      let selected = 0;
+      if (distanceRed <= lightRadius) selected = 1;
+      else if (distanceYellow <= lightRadius) selected = 2;
+      else if (distanceGreen <= lightRadius) selected = 3;
+
+      if (selected !== 0) {
+        responses[currentIndex] = selected;
+        updateSummary();
+        draw();
+      }
+    });
+
+    function distance(x1, y1, x2, y2) {
+      const dx = x1 - x2;
+      const dy = y1 - y2;
+      return Math.sqrt(dx * dx + dy * dy);
+    }
+
+    // ---------------------------
+    // BOTONES DE NAVEGACIÓN
+    // ---------------------------
+
+    const prevBtn = document.getElementById("prevBtn");
+    const nextBtn = document.getElementById("nextBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const summaryText = document.getElementById("summaryText");
+
+    prevBtn.addEventListener("click", () => {
+      currentIndex = (currentIndex - 1 + phrases.length) % phrases.length;
+      updateSummary();
+      draw();
+    });
+
+    nextBtn.addEventListener("click", () => {
+      currentIndex = (currentIndex + 1) % phrases.length;
+      updateSummary();
+      draw();
+    });
+
+    resetBtn.addEventListener("click", () => {
+      for (let i = 0; i < responses.length; i++) {
+        responses[i] = 0;
+      }
+      currentIndex = 0;
+      updateSummary();
+      draw();
+    });
+
+    function updateSummary() {
+      const completed = responses.filter(v => v !== 0).length;
+      summaryText.innerHTML = `Phrase <b>${currentIndex + 1}</b> of <b>${phrases.length}</b> • Completed: <b>${completed}</b> / ${phrases.length}`;
+    }
+
+    // ---------------------------
+    // INICIO
+    // ---------------------------
+    updateSummary();
+    draw();
+  </script>
+</body>
+</html>
